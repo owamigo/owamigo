@@ -1,40 +1,43 @@
 "use client";
 import { useState, useEffect, useRef, FormEvent } from "react";
 import {
-  ArrowUp,
-  Mic,
-  Square,
-  Utensils,
-  Sun,
-  Moon,
-  CakeSlice,
-  Popcorn,
-  ChevronDown,
-  Users,
+  Send,
+  Voice,
+  Stop,
+  Dinner,
+  Beach,
+  Dawn,
+  Dusk,
+  Birthday,
+  Cinema,
+  More,
+  Lunch,
   Copy,
   Check,
-  ArrowLeft,
-  ArrowUpRight,
-  History,
+  Back,
+  Outbound,
+  Plans,
   Menu,
-  X,
-  AudioLines,
-  Pencil,
-  MapPin,
-  LoaderCircle,
+  Close,
+  Edit,
+  Picnic,
+  Orbit,
   Wallet,
-  Info,
-  Share2,
-  LogOut,
-} from "lucide-react";
+  Guide,
+  Invite,
+  Leave,
+} from "./Icons";
+import { kinds, samples, amount, xlm, type PublicPlan } from "../lib/plan";
 import {
-  kinds,
-  samples,
-  naira,
-  amount,
-  xlm,
-  type PublicPlan,
-} from "../lib/plan";
+  codes,
+  price,
+  units,
+  displayText,
+  toUnits,
+  walletAmount,
+  type Currency,
+} from "../lib/money";
+import { connect, sign } from "../lib/freighter";
 import Group from "./Group";
 type Data = {
   rooms: { id: string; activity: string; area: string }[];
@@ -44,8 +47,9 @@ type Data = {
   room: PublicPlan | null;
   contract: string | null;
   ai: boolean;
+  sponsored: boolean;
 };
-const choices = [Utensils, Sun, CakeSlice, Users, Popcorn, MapPin];
+const choices = [Dinner, Beach, Birthday, Lunch, Cinema, Picnic];
 const urlFor = (id: string) => location.origin + "/?plan=" + id;
 function Logo() {
   return (
@@ -76,6 +80,126 @@ export default function Home() {
     record = useRef<{ stop: () => void } | null>(null),
     pending = useRef(false);
   const p = data?.room;
+  const [currency, choose] = useState<Currency>("XLM");
+  const [address, setAddress] = useState("");
+  const [draft, review] = useState<{
+    action: string;
+    address: string;
+    xdr: string;
+    hash: string;
+    value: number;
+    fee: string;
+    merchant: string;
+    rev: number;
+  }>();
+  const money = (n: number) => price(n, currency);
+  const short = (a: string) => a.slice(0, 5) + "…" + a.slice(-4);
+  const useWallet = p?.state === "open" ? !!address : p?.walletFunded;
+  useEffect(() => {
+    try {
+      const c = localStorage.getItem("owa-currency") as Currency;
+      if (codes.includes(c)) choose(c);
+      setAddress(sessionStorage.getItem("owa-wallet") || "");
+    } catch {}
+  }, []);
+  function remember(a: string) {
+    setAddress(a);
+    review(undefined);
+    try {
+      sessionStorage.setItem("owa-wallet", a);
+    } catch {}
+  }
+  async function walletConnect() {
+    wait("connect");
+    err("");
+    try {
+      remember(await connect());
+      show("");
+    } catch (e) {
+      err(e instanceof Error ? e.message : "Could not connect.");
+    } finally {
+      wait("");
+    }
+  }
+  async function payment(action: string) {
+    if (!p) return;
+    if (!useWallet) {
+      void api(action);
+      return;
+    }
+    if (!address || (p.payer && address !== p.payer)) {
+      open("Connect wallet");
+      return;
+    }
+    if (pending.current) return;
+    pending.current = true;
+    wait("prepare");
+    err("");
+    review(undefined);
+    try {
+      const r = await fetch("/api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          prepare: true,
+          address,
+          id: p.id,
+          rev: p.rev,
+        }),
+      });
+      const result = await r.json();
+      if (!r.ok) throw Error(result.error);
+      review({ ...result, action, address, rev: p.rev });
+      show("Review transaction");
+    } catch (e) {
+      err(e instanceof Error ? e.message : "Cannot prepare payment.");
+    } finally {
+      pending.current = false;
+      wait("");
+    }
+  }
+  async function confirm() {
+    if (!draft || draft.address !== address || draft.rev !== p?.rev) return;
+    wait("sign");
+    err("");
+    try {
+      const signed = await sign(draft.xdr, address);
+      await api(draft.action, { signed, address, hash: draft.hash });
+    } catch (e) {
+      err(e instanceof Error ? e.message : "Signing failed.");
+    } finally {
+      wait("");
+    }
+  }
+  const picker = (
+    <select
+      aria-label="Estimate currency"
+      className="currency"
+      value={currency}
+      onChange={(e) => {
+        const c = e.target.value as Currency;
+        choose(c);
+        try {
+          localStorage.setItem("owa-currency", c);
+        } catch {}
+      }}
+    >
+      {codes.map((c) => (
+        <option key={c}>{c}</option>
+      ))}
+    </select>
+  );
+  const rates = (
+    <small className="rates">Sample rates · 1 XLM = $0.25 = ₦400</small>
+  );
+  const walletButton = (
+    <button className="outline wallet" onClick={() => open("Connect wallet")}>
+      <Wallet size={21} />
+      {address ? short(address) : "Connect wallet"}
+    </button>
+  );
+
   function navigate(id = "") {
     location.href = id ? urlFor(id) : "/";
   }
@@ -95,7 +219,7 @@ export default function Home() {
       const r = await fetch("/api", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, id, rev: p?.rev, ...extra }),
+        body: JSON.stringify({ action, id, currency, rev: p?.rev, ...extra }),
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "Please try again.");
@@ -103,7 +227,10 @@ export default function Home() {
         history.pushState(null, "", urlFor(d.room.id));
         window.scrollTo(0, 0);
       }
-      if (action === "logout") history.replaceState(null, "", "/");
+      if (action === "logout") {
+        remember("");
+        history.replaceState(null, "", "/");
+      }
       set(d);
       if (!silent) show("");
     } catch (e) {
@@ -196,10 +323,11 @@ export default function Home() {
   );
   const menu = (
     <>
+      {walletButton}
       <button onClick={() => open("Guide")}>How it works</button>
       <button onClick={() => open("Access")}>Pricing</button>
       <button onClick={() => open("My plans")}>
-        <History size={17} />
+        <Plans size={22} />
         My plans
       </button>
       <button
@@ -233,8 +361,8 @@ export default function Home() {
             }
           }}
         >
-          <Moon size={19} className="night" aria-hidden />
-          <Sun size={20} className="day" aria-hidden />
+          <Dusk size={23} className="night" aria-hidden />
+          <Dawn size={23} className="day" aria-hidden />
         </button>
         <button
           className="mobile"
@@ -250,7 +378,8 @@ export default function Home() {
             <Group listening={listening} />
             <h1>What are we planning?</h1>
             <p className="sub">
-              Tell me the occasion, how many people and your budget in naira.
+              Tell me the occasion, how many people and your budget in{" "}
+              {currency}.
             </p>
             <form
               className="composer"
@@ -262,7 +391,11 @@ export default function Home() {
               <textarea
                 aria-label="Describe your group outing"
                 ref={box}
-                placeholder="Dinner for 5 in Lagos this Friday, ₦30,000 each…"
+                placeholder={
+                  "Dinner for 5 in Lisbon this Friday, " +
+                  money(30000) +
+                  " each…"
+                }
                 maxLength={600}
                 value={text}
                 onChange={(e) => write(e.target.value)}
@@ -278,19 +411,27 @@ export default function Home() {
                 }}
               />
               <div className="row">
-                <button type="button" className="voice" onClick={voice}>
-                  {listening ? (
-                    <>
-                      <Square size={15} />
-                      Stop listening
-                    </>
-                  ) : (
-                    <>
-                      <Mic size={19} />
-                      Use voice
-                    </>
-                  )}
-                </button>
+                <div className="compose-tools">
+                  {picker}
+                  <button
+                    type="button"
+                    aria-label={listening ? "Stop listening" : "Use voice"}
+                    className="voice"
+                    onClick={voice}
+                  >
+                    {listening ? (
+                      <>
+                        <Stop size={15} />
+                        <span>Stop listening</span>
+                      </>
+                    ) : (
+                      <>
+                        <Voice size={25} />
+                        <span>Use voice</span>
+                      </>
+                    )}
+                  </button>
+                </div>
                 <button
                   className="primary"
                   disabled={
@@ -299,12 +440,12 @@ export default function Home() {
                 >
                   {busy === "create" ? (
                     <>
-                      <LoaderCircle className="spin" />
+                      <Orbit className="spin" />
                       Planning…
                     </>
                   ) : (
                     <>
-                      Make a plan <ArrowUp size={19} />
+                      Make a plan <Send size={21} />
                     </>
                   )}
                 </button>
@@ -318,11 +459,11 @@ export default function Home() {
                   <button
                     key={k}
                     onClick={() => {
-                      write(samples[i]);
+                      write(displayText(samples[i], currency));
                       box.current?.focus();
                     }}
                   >
-                    <Icon size={18} />
+                    <Icon size={25} />
                     {k}
                   </button>
                 );
@@ -331,12 +472,13 @@ export default function Home() {
                 aria-label={more ? "Fewer examples" : "More examples"}
                 onClick={() => expand(!more)}
               >
-                <ChevronDown
+                <More
                   style={{ transform: more ? "rotate(180deg)" : "" }}
                   size={19}
                 />
               </button>
             </div>
+            {rates}
             <p className="hint">
               {data?.ai
                 ? "AI planning with a local fallback. Leave personal details out."
@@ -348,7 +490,7 @@ export default function Home() {
           b && (
             <section className="room" key={p.id}>
               <button className="quiet" onClick={() => navigate()}>
-                <ArrowLeft size={18} />
+                <Back size={18} />
                 New plan
               </button>
               <div className="row title">
@@ -358,14 +500,14 @@ export default function Home() {
                   </h1>
                   <p>
                     {p.when} · {q.n} {q.n === 1 ? "person" : "people"} ·{" "}
-                    {naira(p.cap)} max each
+                    {money(p.cap)} max each
                   </p>
                 </div>
                 <button
                   className="primary"
                   onClick={() => open("Invite friends")}
                 >
-                  <Share2 size={18} /> Invite
+                  <Invite size={22} /> Invite
                 </button>
               </div>
               {!panel && alert}
@@ -380,11 +522,11 @@ export default function Home() {
                           (m) => !m.mine && !m.demo && m.status !== "waiting",
                         ) && (
                           <button onClick={() => open("Edit plan")}>
-                            <Pencil size={16} /> Edit
+                            <Edit size={20} /> Edit
                           </button>
                         )}
                     </div>
-                    <p>{p.note}</p>
+                    <p>{displayText(p.note, currency)}</p>
                     <small>{p.source} · Illustrative quotes only</small>
                     {p.places?.length ? (
                       <div className="places">
@@ -397,7 +539,7 @@ export default function Home() {
                             rel="noreferrer"
                           >
                             {l.name}
-                            <ArrowUpRight size={15} />
+                            <Outbound size={15} />
                           </a>
                         ))}
                       </div>
@@ -411,7 +553,7 @@ export default function Home() {
                           encodeURIComponent(p.activity + " " + p.area)
                         }
                       >
-                        Explore on Maps <ArrowUpRight size={16} />
+                        Explore on Maps <Outbound size={16} />
                       </a>
                     )}
                   </article>
@@ -443,7 +585,7 @@ export default function Home() {
                           </small>
                         </span>
                         <b>
-                          {naira(o.share)}
+                          {money(o.share)}
                           <small>each</small>
                         </b>
                       </button>
@@ -457,7 +599,9 @@ export default function Home() {
                           {m.name}
                           {m.mine ? " (you)" : ""}
                         </span>
-                        {m.demo && p.host && p.state === "open" ? (
+                        {m.demo &&
+                        p.host &&
+                        ["open", "held"].includes(p.state) ? (
                           <button
                             disabled={!!busy}
                             onClick={() => api("drop", { index: i })}
@@ -469,9 +613,10 @@ export default function Home() {
                         )}
                       </div>
                     ))}
-                    {p.state === "open" && (
+                    {["open", "held"].includes(p.state) && (
                       <div className="actions">
-                        {p.host &&
+                        {p.state === "open" &&
+                          p.host &&
                           p.members.some((m) => m.status === "waiting") && (
                             <button
                               className="outline"
@@ -498,27 +643,31 @@ export default function Home() {
                 </div>
                 <div>
                   <article className="receipt">
-                    <h2>Group estimate</h2>
-                    <h3>{naira(b.total)}</h3>
+                    <div className="row">
+                      <h2>Group estimate</h2>
+                      {picker}
+                    </div>
+                    {rates}
+                    <h3>{money(b.total)}</h3>
                     <p>{b.name}</p>
                     <div className="row">
                       <span>
-                        {q.n} × {naira(b.unit)}
+                        {q.n} × {money(b.unit)}
                       </span>
-                      <span>{naira(q.n * b.unit)}</span>
+                      <span>{money(q.n * b.unit)}</span>
                     </div>
                     <div className="row">
                       <span>Shared fee</span>
-                      <span>{naira(b.fixed)}</span>
+                      <span>{money(b.fixed)}</span>
                     </div>
                     <div className="row">
                       <span>Group discount</span>
-                      <span>−{naira(b.discount)}</span>
+                      <span>−{money(b.discount)}</span>
                     </div>
                     <hr />
                     <div className="row">
                       <b>Up to per guest</b>
-                      <b>{naira(b.share)}</b>
+                      <b>{money(b.share)}</b>
                     </div>
                     {!q.ready && (
                       <p>
@@ -531,13 +680,43 @@ export default function Home() {
                   <article>
                     <h2>Stellar Testnet</h2>
                     <p>
-                      This rehearsal uses a sponsored deposit of{" "}
-                      {xlm(amount(b.total))}. No real money or booking. The
-                      deposit uses a demo scale, not an exchange rate.
+                      Estimate · {price(b.total, "XLM")}. Test funds only. No
+                      booking.
                     </p>
+                    {p.host && (
+                      <>
+                        {walletButton}
+                        {useWallet ? (
+                          <p>
+                            {p.payer
+                              ? "Deposit wallet " + short(p.payer)
+                              : "Sign with Freighter"}{" "}
+                            · {xlm(p.held ?? walletAmount(b.total))}
+                            {p.state === "held" &&
+                            p.held &&
+                            p.held > walletAmount(b.total)
+                              ? " · " +
+                                xlm(p.held - walletAmount(b.total)) +
+                                " change on payment"
+                              : ""}
+                          </p>
+                        ) : data?.sponsored ? (
+                          <p>
+                            Free simulation · the sponsor deposits{" "}
+                            {xlm(p.held ?? amount(b.total))} at a reduced demo
+                            scale.
+                          </p>
+                        ) : (
+                          <p>
+                            Connect a funded Freighter Testnet account to sign.
+                          </p>
+                        )}
+                      </>
+                    )}
                     {!data?.contract ? (
                       <small>
-                        Testnet signer not configured. Planning stays available.
+                        Testnet contract not configured. Planning stays
+                        available.
                       </small>
                     ) : (
                       <>
@@ -549,7 +728,7 @@ export default function Home() {
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Escrow contract ↗
+                          Escrow contract <Outbound size={16} />
                         </a>
                         {p.reserve && (
                           <a
@@ -561,7 +740,7 @@ export default function Home() {
                             target="_blank"
                             rel="noreferrer"
                           >
-                            Deposit receipt ↗
+                            Deposit receipt <Outbound size={16} />
                           </a>
                         )}
                         {p.close && (
@@ -575,7 +754,7 @@ export default function Home() {
                             rel="noreferrer"
                           >
                             {p.state === "paid" ? "Payment" : "Refund"} receipt
-                            ↗
+                            <Outbound size={16} />
                           </a>
                         )}
                         {p.host && (
@@ -583,11 +762,17 @@ export default function Home() {
                             {p.state === "open" && (
                               <button
                                 className="primary"
-                                disabled={!q.ready || !!busy}
-                                onClick={() => api("reserve")}
+                                disabled={
+                                  !q.ready ||
+                                  !!busy ||
+                                  (!address && !data.sponsored)
+                                }
+                                onClick={() => payment("reserve")}
                               >
-                                <Wallet size={17} />
-                                Reserve test funds
+                                <Wallet size={21} />
+                                {useWallet
+                                  ? "Review deposit"
+                                  : "Reserve test funds"}
                               </button>
                             )}
                             {p.state === "held" && (
@@ -595,14 +780,14 @@ export default function Home() {
                                 <button
                                   className="primary"
                                   disabled={!!busy || !q.ready}
-                                  onClick={() => api("pay")}
+                                  onClick={() => payment("pay")}
                                 >
                                   Pay demo merchant
                                 </button>
                                 <button
                                   className="outline"
                                   disabled={!!busy}
-                                  onClick={() => api("refund")}
+                                  onClick={() => payment("refund")}
                                 >
                                   Refund
                                 </button>
@@ -626,7 +811,7 @@ export default function Home() {
                     <h2>Activity</h2>
                     {p.log.map((l, i) => (
                       <p className="event" key={i}>
-                        {l}
+                        {displayText(l, currency)}
                       </p>
                     ))}
                   </article>
@@ -638,7 +823,7 @@ export default function Home() {
       </main>
       <footer>
         <button onClick={() => open("Guide")}>
-          <Info size={16} />
+          <Guide size={20} />
           Stellar Testnet playground
         </button>
         <button onClick={() => open("Access")}>
@@ -655,14 +840,96 @@ export default function Home() {
         <div className="row">
           <h2>{panel}</h2>
           <button aria-label="Close" onClick={() => open("")}>
-            <X />
+            <Close />
           </button>
         </div>
+        {panel === "Connect wallet" && (
+          <>
+            <p>Stellar Testnet · Freighter</p>
+            <p>
+              {address
+                ? "Selected wallet"
+                : "Connect a Testnet account. You review and sign every transfer in Freighter. Connecting alone does not move funds."}
+            </p>
+            {address && <p className="key">{address}</p>}
+            {p?.payer && p.payer !== address && (
+              <p className="key">Use the original deposit account {p.payer}</p>
+            )}
+            <div className="actions">
+              <button
+                className="primary"
+                disabled={!!busy}
+                onClick={walletConnect}
+              >
+                {busy
+                  ? "Connecting…"
+                  : address
+                    ? "Reconnect"
+                    : "Connect Freighter"}
+              </button>
+              {address ? (
+                <button
+                  disabled={!!busy}
+                  onClick={() => {
+                    remember("");
+                    open("");
+                  }}
+                >
+                  Disconnect
+                </button>
+              ) : (
+                <a
+                  href="https://www.freighter.app/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Get Freighter <Outbound size={16} />
+                </a>
+              )}
+            </div>
+          </>
+        )}
+        {panel === "Review transaction" && draft && (
+          <>
+            <p>
+              Stellar Testnet ·{" "}
+              {draft.action === "reserve"
+                ? "Escrow deposit"
+                : draft.action === "pay"
+                  ? "Merchant payment"
+                  : "Full refund"}
+            </p>
+            <h2>
+              {xlm(draft.action === "refund" ? p?.held || 0 : draft.value)}
+            </h2>
+            <p className="key">Wallet · {draft.address}</p>
+            <p className="key">Contract · {data?.contract}</p>
+            {draft.action !== "refund" && (
+              <p className="key">Demo merchant · {draft.merchant}</p>
+            )}
+            {draft.action === "pay" && (
+              <p>Change returned · {xlm((p?.held || 0) - draft.value)}</p>
+            )}
+            <p>Fee limit · {xlm(Number(draft.fee))}</p>
+            <small>
+              Review the transaction in Freighter. This quote expires in 85
+              seconds.
+            </small>
+            <div className="actions">
+              <button className="primary" disabled={!!busy} onClick={confirm}>
+                {busy ? "Waiting…" : "Sign and submit"}
+              </button>
+              <button disabled={!!busy} onClick={() => open("")}>
+                Cancel
+              </button>
+            </div>
+          </>
+        )}
         {panel === "Menu" && <div className="stack">{menu}</div>}
         {panel === "Guide" && (
           <>
             <p>
-              Describe an outing in Lagos by typing or speaking. Browser
+              Describe an outing anywhere by typing or speaking. Browser
               dictation may send audio to your browser provider. Review the text
               before planning.
             </p>
@@ -674,14 +941,15 @@ export default function Home() {
             <p>
               Try demo guests, then drop one out to see the split change.
               Merchant quotes and discounts are examples. Confirmed Testnet
-              transfers use a demo sponsor and merchant.
+              transfers use a connected wallet or a demo sponsor. All merchant
+              prices and currency conversions are examples.
             </p>
             <a
               href="https://github.com/owamigo/owamigo"
               target="_blank"
               rel="noreferrer"
             >
-              Source code ↗
+              Source code <Outbound size={16} />
             </a>
           </>
         )}
@@ -691,7 +959,7 @@ export default function Home() {
             <small>
               Two plans per day and up to 30 seconds of voice input per request.
             </small>
-            <p>Free account · ₦0</p>
+            <p>Free account · 0 XLM</p>
             <small>
               Five plans per day, access across devices and up to two minutes of
               voice input. Daily limits reset at midnight UTC. AI capacity is
@@ -714,7 +982,7 @@ export default function Home() {
           <>
             <p>Signed in as {data?.user}</p>
             <button onClick={() => api("logout")}>
-              <LogOut size={18} /> Sign out
+              <Leave size={18} /> Sign out
             </button>
           </>
         )}
@@ -773,7 +1041,7 @@ export default function Home() {
                 onClick={() => navigate(r.id)}
               >
                 {r.activity} in {r.area}
-                <ArrowUpRight />
+                <Outbound />
               </button>
             ))
           ) : (
@@ -814,7 +1082,7 @@ export default function Home() {
               const f = form(e);
               void api("join", {
                 name: f.name,
-                limit: Number(f.limit),
+                limit: toUnits(String(f.limit), currency),
                 out: f.out === "yes",
               });
             }}
@@ -829,14 +1097,18 @@ export default function Home() {
               />
             </label>
             <label>
-              Your maximum in naira
+              Your maximum in {currency}
               <input
                 name="limit"
                 type="number"
                 required
-                min={1}
-                max={10000000}
-                defaultValue={p.members.find((m) => m.mine)?.limit || p.cap}
+                min={1 / units[currency]}
+                step="any"
+                max={10000000 / units[currency]}
+                defaultValue={
+                  (p.members.find((m) => m.mine)?.limit || p.cap) /
+                  units[currency]
+                }
               />
             </label>
             <label>
@@ -856,7 +1128,11 @@ export default function Home() {
             onSubmit={(e) => {
               const f = form(e);
               void api("edit", {
-                details: { ...f, count: Number(f.count), cap: Number(f.cap) },
+                details: {
+                  ...f,
+                  count: Number(f.count),
+                  cap: toUnits(String(f.cap), currency),
+                },
               });
             }}
           >
@@ -898,14 +1174,15 @@ export default function Home() {
               />
             </label>
             <label>
-              Naira per guest
+              {currency} per guest
               <input
                 name="cap"
                 type="number"
                 required
-                min={1}
-                max={1e7}
-                defaultValue={p.cap}
+                min={1 / units[currency]}
+                step="any"
+                max={10000000 / units[currency]}
+                defaultValue={p.cap / units[currency]}
               />
             </label>
             <p>This resets demo guests and quotes.</p>

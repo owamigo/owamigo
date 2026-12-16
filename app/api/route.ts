@@ -10,12 +10,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { plan, places } from "../../lib/agent";
 import { amount, quote, spec, naira, type Plan } from "../../lib/plan";
-import { contract, enabled, submit, status } from "../../lib/stellar";
+import { codes, normalize, walletAmount } from "../../lib/money";
+import {
+  contract,
+  enabled,
+  submit,
+  status,
+  prepare,
+  verifyEnvelope,
+  broadcast,
+  walletEnabled,
+} from "../../lib/stellar";
 export const runtime = "nodejs";
 export const maxDuration = 90;
 mkdirSync(".data", { recursive: true });
 const db = new DatabaseSync(".data/groups.sqlite");
 db.exec(`PRAGMA busy_timeout=4000;
+CREATE TABLE IF NOT EXISTS drafts(hash TEXT PRIMARY KEY,room TEXT,rev INTEGER,action TEXT,address TEXT,expires INTEGER);
 CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,owner TEXT,body TEXT,stamp INTEGER);
 CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY,salt TEXT,password BLOB);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,actor TEXT,expires INTEGER);
@@ -59,7 +70,13 @@ function finish(p: Room, result: string) {
       p.close = p.pending;
       p.state = p.charge ? "paid" : "refunded";
     }
-  } else p.state = isHold ? "open" : "held";
+  } else {
+    p.state = isHold ? "open" : "held";
+    if (isHold) {
+      delete p.payer;
+      delete p.held;
+    }
+  }
   delete p.pending;
   save(
     p,
@@ -67,7 +84,7 @@ function finish(p: Room, result: string) {
       ? (
           {
             held: "Test deposit confirmed.",
-            paid: "Test payment confirmed. Any remainder went back to the sponsor.",
+            paid: "Test payment confirmed. Any remainder went back to the payer.",
             refunded: "Test deposit returned.",
           } as Record<string, string>
         )[p.state]
@@ -75,10 +92,12 @@ function finish(p: Room, result: string) {
   );
 }
 const hidden = (p: Room, actor: string) => {
-  const { owner, members, ...rest } = p;
+  const { owner, members, payer, ...rest } = p;
   return {
     ...rest,
     host: owner === actor,
+    payer: owner === actor ? payer : undefined,
+    walletFunded: !!payer,
     q: quote(p),
     members: members.map(({ id, limit, ...m }) => ({
       ...m,
@@ -200,7 +219,10 @@ export async function POST(req: NextRequest) {
           day + "-model",
           Math.min(200, Number(process.env.AI_DAILY_LIMIT || 3)),
         );
-      const { data, source } = await plan(text, allow);
+      const { data, source } = await plan(
+        normalize(text, z.enum(codes).parse(b.currency ?? "XLM")),
+        allow,
+      );
       const id = token();
       p = {
         ...data,
@@ -245,7 +267,14 @@ export async function POST(req: NextRequest) {
           } else if (Date.now() - (p.started || 0) > 180000)
             finish(p, "FAILED");
         } else if (["reserve", "pay", "refund"].includes(action)) {
-          if (!enabled || sending)
+          const address = z
+            .string()
+            .regex(/^G[A-Z2-7]{55}$/)
+            .optional()
+            .parse(b.address);
+          if (!address && (b.signed || b.prepare))
+            return fail("Connect a wallet first.");
+          if ((address ? !walletEnabled : !enabled) || sending)
             return fail("Testnet is unavailable or busy. Try again shortly.");
           const q = quote(p),
             hold = action === "reserve";
@@ -254,29 +283,86 @@ export async function POST(req: NextRequest) {
             (!q.ready && action !== "refund")
           )
             return fail("Check group approval and budget first.");
-          const value = action === "refund" ? 0 : amount(q.best.total);
+          if (!hold && address !== p.payer)
+            return fail("Use the same payer as the deposit.");
+          const value =
+            action === "refund"
+              ? 0
+              : address
+                ? walletAmount(q.best.total)
+                : amount(q.best.total);
+          const escrow = digest("owamigo:escrow:v1:" + p.id);
+          const method = hold ? "reserve" : "close";
           if (!hold && value > (p.held || 0))
             return fail("Refund first. The updated quote exceeds the deposit.");
-          if (hold && !spend(day + "-deposits", 50))
+          let verified;
+          if (address) {
+            if (b.prepare === true) {
+              if (
+                !spend("prepare:" + actor + Math.floor(Date.now() / 60000), 10)
+              )
+                return fail("Try again in one minute.");
+              try {
+                const tx = await prepare(address, escrow, method, value);
+                const hash = Buffer.from(tx.hash()).toString("hex");
+                db.prepare("DELETE FROM drafts WHERE expires<=?").run(
+                  Date.now(),
+                );
+                db.prepare(
+                  "INSERT OR REPLACE INTO drafts VALUES(?,?,?,?,?,?)",
+                ).run(hash, p.id, p.rev, action, address, Date.now() + 85000);
+                return respond({
+                  hash,
+                  xdr: tx.toXDR(),
+                  value,
+                  fee: tx.fee,
+                  merchant: process.env.TESTNET_MERCHANT,
+                });
+              } catch {
+                return fail(
+                  "Could not prepare the transaction. Check your Testnet balance, account and connection.",
+                );
+              }
+            }
+            const draft = db
+              .prepare(
+                "SELECT hash FROM drafts WHERE hash=? AND room=? AND rev=? AND action=? AND address=? AND expires>?",
+              )
+              .get(String(b.hash), p.id, p.rev, action, address, Date.now());
+            if (!draft)
+              return fail("The quote or signature expired. Review it again.");
+            try {
+              verified = verifyEnvelope(
+                z.string().max(30000).parse(b.signed),
+                String(draft.hash),
+                address,
+              );
+            } catch {
+              return fail(
+                "Wallet signature or transaction does not match this quote.",
+              );
+            }
+          }
+          if (hold && !address && !spend(day + "-deposits", 50))
             return fail("Testnet deposit limit reached.");
           p.state = hold ? "holding" : "closing";
           p.started = Date.now();
           p.charge = value;
-          if (hold) p.held = value;
+          if (hold) {
+            p.held = value;
+            p.payer = address;
+          }
           save(p, "Sending a Testnet transaction.");
           sending = true;
           try {
             const current = p;
-            const result = await submit(
-              // A public contract argument must never reveal the invitation URL.
-              digest("owamigo:escrow:v1:" + p.id),
-              hold ? "reserve" : "close",
-              value,
-              (hash) => {
-                current.pending = hash;
-                save(current, "Prepared a signed Testnet transaction.");
-              },
-            );
+            const track = (hash: string) => {
+              current.pending = hash;
+              save(current, "Prepared a signed Testnet transaction.");
+            };
+            const result = verified
+              ? await broadcast(verified, track)
+              : await submit(escrow, method, value, track);
             finish(p, result);
           } catch {
             if (!p.pending) finish(p, "FAILED");
@@ -367,7 +453,8 @@ export async function POST(req: NextRequest) {
       ),
       rooms,
       room: p ? hidden(p, actor) : null,
-      contract: enabled ? contract : null,
+      contract: walletEnabled ? contract : null,
+      sponsored: enabled,
       ai: !!(process.env.OWA_GEMINI_KEY || process.env.CF_AI_TOKEN),
     });
   } catch (e) {

@@ -10,9 +10,16 @@ test("keyboard, group approval, budget change, invite and account persistence", 
     if (msg.type() === "error") errors.push(msg.text());
   });
   await page.goto("/");
+  await expect(page.getByText(/free plans left today/)).toBeVisible({
+    timeout: 15000,
+  });
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
+  await button("Connect wallet").click();
+  await expect(button("Connect Freighter")).toBeVisible();
+  await page.keyboard.press("Escape");
   await button("Pricing").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await button("Dinner").click();
@@ -25,13 +32,17 @@ test("keyboard, group approval, budget change, invite and account persistence", 
   await visitor.goto(page.url());
   await visitor.getByRole("button", { name: "Join plan" }).click();
   await visitor.getByLabel("Your display name").fill("Ada");
-  await visitor.getByLabel("Your maximum").fill("26000");
+  await visitor.getByLabel("Your maximum").fill("65");
   await visitor.getByText("Save response").click();
   await expect(visitor.getByText("Ada (you)")).toBeVisible();
   await expect(visitor.getByText("Fill with demo guests")).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("Ada", { exact: true })).toBeVisible();
   await button("Fill with demo guests").click();
+  await expect(page.locator(".receipt h3")).toHaveText("315 XLM");
+  await page.getByLabel("Estimate currency").selectOption("USD");
+  await expect(page.locator(".receipt h3")).toHaveText("$78.75");
+  await page.getByLabel("Estimate currency").selectOption("NGN");
   await expect(page.locator(".receipt h3")).toHaveText("₦126,000");
   await page.getByText("Drop out").first().click();
   await expect(page.locator(".receipt h3")).toHaveText("₦82,000");
@@ -44,6 +55,7 @@ test("keyboard, group approval, budget change, invite and account persistence", 
   await expect(button(name)).toBeVisible();
   await page.reload();
   await expect(button(name)).toBeVisible();
+  await expect(page.getByLabel("Estimate currency")).toHaveValue("NGN");
   await visitor.close();
   expect(errors).toEqual([]);
 });
@@ -54,6 +66,15 @@ test("touch sizes, narrow screens, keyboard and desktop", async ({
   const page = await browser.newPage({ baseURL, hasTouch: true });
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByText(/free plans left today/)).toBeVisible();
+  await page.getByRole("button", { name: "More examples" }).tap();
+  await expect(
+    page.locator('.examples svg[data-drawing][aria-hidden="true"]'),
+  ).toHaveCount(7);
+  await page
+    .locator(".examples")
+    .screenshot({ path: "test-results/outings.png" });
+  await page.getByRole("button", { name: "Fewer examples" }).tap();
   for (const width of [320, 360, 390, 430, 600, 820, 1440]) {
     await page.setViewportSize({ width, height: width > 900 ? 920 : 810 });
     await expect(page.locator("h1")).toBeVisible();

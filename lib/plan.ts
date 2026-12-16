@@ -61,7 +61,8 @@ export function parseLocal(text: string): Spec {
     count,
     cap: budget
       ? Math.floor(
-          budget / (/\b(?:each|per person|per head|apiece)\b/.test(t) ? 1 : count),
+          budget /
+            (/\b(?:each|per person|per head|apiece)\b/.test(t) ? 1 : count),
         )
       : 25000,
     note: "Check these details before inviting anyone. Missing details use editable defaults.",
@@ -85,6 +86,7 @@ export type Plan = Spec & {
   reserve?: string;
   close?: string;
   held?: number;
+  payer?: string;
   selected?: number;
   places?: { name: string; url: string }[];
 };
@@ -161,6 +163,7 @@ export const naira = (v: number) => "₦" + v.toLocaleString("en-US");
 export const xlm = (v: number) => (v / 1e7).toFixed(7) + " test XLM";
 export type PublicPlan = Omit<Plan, "owner" | "members"> & {
   host: boolean;
+  walletFunded: boolean;
   members: (Omit<Member, "id" | "limit"> & { mine: boolean; limit?: number })[];
   q: ReturnType<typeof quote>;
 };

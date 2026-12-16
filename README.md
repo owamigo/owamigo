@@ -7,12 +7,12 @@ Describe a plan by text or voice. Owamigo turns it into an itinerary, checks thr
 ## Try the dinner
 
 1. Choose **Dinner** and **Make a plan**. Check the date, location and budget before inviting friends.
-2. Open **Invite** in a second browser profile and set a guest's maximum to ₦26,000. Choose **Fill with demo guests** in the organizer's window.
-3. Five diners qualify for 10% off. The estimate is ₦126,000, or ₦25,200 each. With Testnet configured, reserve the test funds now.
-4. Drop one simulated guest. The original table loses its discount and exceeds the budget. Owamigo switches to a ₦82,000 option at ₦20,500 each.
+2. Open **Invite** in a second browser profile and set a guest's maximum to 65 XLM. Choose **Fill with demo guests** in the organizer's window.
+3. Five diners qualify for 10% off. The estimate is 315 XLM, or 63 XLM each. With Testnet configured, reserve the test funds now.
+4. Drop one simulated guest. The original table loses its discount and exceeds the budget. Owamigo switches to a 205 XLM option at 51.25 XLM each.
 5. Settle the revised amount and return the change, or refund the entire deposit. Follow the links in the plan to inspect the transactions.
 
-Offers are fixtures. Nearby links are landmarks from Wikipedia in supported Lagos areas. There is no merchant reservation, live price feed, exchange rate or real payment.
+Offers are fixtures. Nearby links are landmarks from Wikipedia in supported Lagos areas. There is no merchant reservation, live price feed or real-money payment.
 
 ## Run locally
 
@@ -31,11 +31,24 @@ Copy `.env.example` to `.env.local`. Supply either `OWA_GEMINI_KEY` or both `CF_
 
 `AI_DAILY_LIMIT` defaults to three attempts across the installation per UTC day. Set it to zero to disable calls. Providers may charge the operator. The model interprets the request and suggests an itinerary. TypeScript calculates all quotes and checks approvals. Only the organizer can initiate a deposit or settlement in the app.
 
-### Optional Stellar Testnet
+### Currencies and wallet signing
+
+XLM is the default. Choose USD or NGN next to the microphone or on the estimate. The preference stays in this browser and guests can choose independently. A sample price table uses **1 XLM = 0.25 USD = 400 NGN** to illustrate a single quote in three units. These are fictional rates. There is no FX or fiat settlement. Budgets in the catalogue use whole NGN units for compatibility, equivalent to 25,000 stroops each. Fractional limits round down to the nearest catalogue unit. The final wallet review always uses Testnet XLM.
+
+Copy `.env.example` to `.env.local` for the public Testnet contract and demo merchant settings. Restart the server. For wallet mode leave `TESTNET_SECRET` empty.
+
+1. Choose **Sign in** and **Create account** to save plans across devices, or stay a guest.
+2. In [Freighter](https://www.freighter.app/), select a funded Stellar Testnet account. Choose **Connect wallet** in the header or mobile menu. This selects a public address for the tab. A wallet connection alone does not authenticate an account.
+3. Get all responses or fill open seats with demo guests. Select **Review deposit**. Check the wallet, amount, contract, merchant and fee limit before signing. The app never asks for wallet secrets.
+4. Use the original account for **Pay demo merchant** or **Refund**. Each action requires a separate signature. A lower final quote returns the change. The review expires after 85 seconds. Refresh and retry if the group changes.
+
+The server prepares a Testnet transaction, stores its hash against the room revision, action and account, and checks the returned envelope and signature before broadcasting. Only single-signature accounts are supported. A confirmed transaction links to its explorer receipt. The contract does not collect individual contributions from each guest.
+
+### Optional wallet-free Testnet demo
 
 Create a disposable funded Testnet account with the Stellar CLI using `stellar keys generate owademo --network testnet --fund`. Store its secret only in `TESTNET_SECRET` in the ignored local environment file. Keep the example contract and merchant addresses or use your own Testnet deployment. Never reuse a mainnet key.
 
-One server sponsor signs for the demo. A deposit uses one stroop per ₦100 of illustrative cost, rounded up. Participants do not contribute funds. The contract binds a cap and recipient to a payer and an opaque ID. A single close sends the charge to the recipient and any change to the payer. After 24 hours anyone can trigger a full refund to that payer. Expiry does not initiate a transaction automatically.
+In wallet-free mode the server sponsor signs. A sponsored deposit uses one stroop per ₦100 of illustrative cost, rounded up. Participants do not contribute funds. The contract binds a cap and recipient to a payer and an opaque ID. A single close sends the charge to the recipient and any change to the payer. After 24 hours anyone can trigger a full refund to that payer. Expiry does not initiate a transaction automatically.
 
 [Contract deployment](https://stellar.expert/explorer/testnet/tx/a44be5d68242a2e3cc28a196c744773a2d888c5ad99dd9cd115a958cde323141) · [Deposit](https://stellar.expert/explorer/testnet/tx/01923dd3b32de4c94aba258233daf1ae58cc03e69a55003ef052859b875cfd60) · [Settlement with change](https://stellar.expert/explorer/testnet/tx/45db7c1515eacf38f8c69e691bee689628c63677656044a8f39d18887d73455c) · [Full refund](https://stellar.expert/explorer/testnet/tx/ce16a434b2096c83d4a542b22c5c28dfd462f83cff07fdc8dac367b23a67a955)
 
@@ -57,8 +70,8 @@ Run `node --env-file=.env.local --import tsx scripts/check.ts` to submit Testnet
 ## Architecture and limits
 
 - `app/` contains the Next.js interface and API. Run a single Node server with a persistent writable `.data/` directory for SQLite. Sessions use HTTP-only cookies. Passwords use scrypt. Guest access depends on the browser cookie.
-- `lib/agent.ts` interprets prompts. `lib/plan.ts` compares offers and checks budget constraints. `lib/stellar.ts` signs and tracks Testnet transactions. The Rust contract lives in `contract/`.
+- `lib/agent.ts` interprets prompts. `lib/plan.ts` compares offers and checks budget constraints. `lib/stellar.ts` prepares and tracks Testnet transactions. `lib/freighter.ts` handles the browser wallet. The Rust contract lives in `contract/`.
 - Treat invite URLs as private. Anyone with the link can see the plan and claim an open seat. Individual limits are stored on the server and omitted from other guests' responses. Offer eligibility can still reveal a range.
 - This is a prototype. Before public hosting, add abuse protection, recovery and deletion flows, persistent transaction reconciliation, and a retention policy. Before real payments, require independent review of the contract, custody and authorization design.
 
-Contributions should include a reproducible test. Keep secrets and local databases out of patches. Code is MIT licensed. Space Grotesk and Manrope use the SIL Open Font License. Lucide icons use the ISC license.
+Contributions should include a reproducible test. Keep secrets and local databases out of patches. Code is MIT licensed. Space Grotesk and Manrope use the SIL Open Font License. The original SVG illustrations and interface icons live in `app/Group.tsx` and `app/Icons.tsx`.

@@ -111,7 +111,7 @@ button {
   border-radius: 12px;
 }
 button:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: translateY(1px);
 }
 button:disabled {
   cursor: default;
@@ -277,15 +277,12 @@ textarea::placeholder {
   font-size: 14px;
   font-weight: 600;
 }
-.examples button:first-child svg,
-.examples button:nth-child(5) svg {
-  color: var(--peach);
+[data-drawing] {
+  flex-shrink: 0;
+  vertical-align: middle;
 }
-.examples button:nth-child(2) svg {
-  color: var(--mint);
-}
-.examples button:nth-child(3) svg {
-  color: var(--accent);
+.examples button:has([data-drawing]) {
+  gap: 7px;
 }
 .hint,
 small,
@@ -507,7 +504,7 @@ input[type="checkbox"] {
     transform: rotate(360deg);
   }
 }
-@media (max-width: 850px) {
+@media (max-width: 1060px) {
   header {
     padding: 12px 0;
   }
@@ -590,8 +587,12 @@ input[type="checkbox"] {
     font-size: 12px;
     padding: 0 7px;
   }
+  .examples button:has([data-drawing]) {
+    gap: 4px;
+  }
   .examples button svg {
-    width: 14px;
+    width: 19px;
+    height: 19px;
   }
   .composer .row {
     gap: 2px;
@@ -606,5 +607,64 @@ input[type="checkbox"] {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+.compose-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+select.currency {
+  width: auto;
+  min-width: 76px;
+  font-size: 14px;
+  padding: 6px 8px;
+  margin: 0;
+  font-weight: 700;
+  color: var(--paper);
+  border-color: var(--line);
+}
+.rates {
+  display: block;
+  margin-top: 16px;
+}
+.receipt .rates {
+  color: inherit;
+}
+.receipt h3 {
+  overflow-wrap: anywhere;
+  font-size: clamp(29px, 3.35vw, 45px);
+}
+.hint {
+  margin-top: 6px;
+}
+.key {
+  overflow-wrap: anywhere;
+}
+.wallet {
+  color: var(--accent);
+}
+@media (max-width: 520px) {
+  .voice span {
+    display: none;
+  }
+  .voice {
+    width: 44px;
+  }
+  .compose-tools {
+    gap: 1px;
+  }
+  select.currency {
+    min-width: 66px;
+    padding: 4px;
+    font-size: 13px;
+  }
+  .composer .primary {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .receipt .row {
+    flex-wrap: wrap;
   }
 }

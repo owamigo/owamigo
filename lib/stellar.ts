@@ -1,11 +1,13 @@
-﻿import {
+import {
   Keypair,
   Networks,
   Contract,
   Address,
   nativeToScVal,
   rpc,
+  Transaction,
   TransactionBuilder,
+  StrKey,
 } from "@stellar/stellar-sdk";
 import { setTimeout as delay } from "node:timers/promises";
 export const contract = process.env.TESTNET_CONTRACT;
@@ -15,18 +17,25 @@ export const enabled = Boolean(
 const server = new rpc.Server("https://soroban-testnet.stellar.org", {
   timeout: 15000,
 });
-export async function submit(
+export const walletEnabled = Boolean(contract && process.env.TESTNET_MERCHANT);
+export async function prepare(
+  address: string,
   id: string,
   method: "reserve" | "close",
   value: number,
-  onHash: (hash: string) => void,
 ) {
-  if (!enabled || !Number.isSafeInteger(value) || value < 0 || value > 2000000)
+  if (
+    !walletEnabled ||
+    !StrKey.isValidEd25519PublicKey(address) ||
+    !Number.isSafeInteger(value) ||
+    value < 0 ||
+    value > 5000000000000
+  )
     throw Error("Invalid Testnet request");
-  const key = Keypair.fromSecret(process.env.TESTNET_SECRET!);
-  const account = await server.getAccount(key.publicKey());
+
+  const account = await server.getAccount(address);
   const args = [
-    new Address(key.publicKey()).toScVal(),
+    new Address(address).toScVal(),
     nativeToScVal(Buffer.from(id, "hex"), { type: "bytes" }),
   ];
   if (method === "reserve")
@@ -39,8 +48,41 @@ export async function submit(
     .addOperation(new Contract(contract!).call(method, ...args))
     .setTimeout(90)
     .build();
-  const prepared = await server.prepareTransaction(tx);
+  return server.prepareTransaction(tx);
+}
+export function verifyEnvelope(
+  signed: string,
+  expected: string,
+  address: string,
+) {
+  const tx = new Transaction(signed, Networks.TESTNET);
+  const sig = tx.signatures[0];
+  if (
+    tx.source !== address ||
+    tx.signatures.length !== 1 ||
+    !sig ||
+    Buffer.from(tx.hash()).toString("hex") !== expected ||
+    !Keypair.fromPublicKey(address).verify(tx.hash(), sig.signature)
+  )
+    throw Error("Unexpected wallet transaction");
+  return tx;
+}
+export async function submit(
+  id: string,
+  method: "reserve" | "close",
+  value: number,
+  onHash: (hash: string) => void,
+) {
+  if (!enabled || value > 2000000) throw Error("Sponsor unavailable");
+  const key = Keypair.fromSecret(process.env.TESTNET_SECRET!);
+  const prepared = await prepare(key.publicKey(), id, method, value);
   prepared.sign(key);
+  return broadcast(prepared, onHash);
+}
+export async function broadcast(
+  prepared: Transaction,
+  onHash: (hash: string) => void,
+) {
   const hash = Buffer.from(prepared.hash()).toString("hex");
   onHash(hash);
   const send = await server.sendTransaction(prepared);
