@@ -1,28 +1,45 @@
 const passphrase = "Test SDF Network ; September 2015";
 async function extension() {
   const f = await import("@stellar/freighter-api");
-  if (!(await f.isConnected()).isConnected)
+  if (
+    !(await f.isConnected()).isConnected &&
+    !(await f.isConnected()).isConnected
+  )
     throw Error(
-      "Freighter was not detected. Install or unlock the extension and try again.",
+      "Varial was not detected. Check extension access for this site, then refresh the page.",
     );
   return f;
+}
+async function requireTestnet(f: Awaited<ReturnType<typeof extension>>) {
+  const network = await f.getNetwork();
+  if (network.error || !network.networkPassphrase)
+    throw Error(
+      "Varial did not return network details. Unlock the wallet and reconnect.",
+    );
+  if (network.networkPassphrase !== passphrase) {
+    const name =
+      network.networkPassphrase ===
+      "Public Global Stellar Network ; September 2015"
+        ? "Stellar Mainnet"
+        : "a different network";
+    throw Error(
+      "Varial reports " + name + ". Switch to Stellar Testnet and reconnect.",
+    );
+  }
 }
 export async function connect() {
   const f = await extension();
   const access = await f.requestAccess();
   if (access.error || !access.address)
     throw Error("Wallet connection cancelled. You can keep planning.");
-  if ((await f.getNetwork()).networkPassphrase !== passphrase)
-    throw Error("Switch Freighter to Stellar Testnet and reconnect.");
+  await requireTestnet(f);
   return access.address;
 }
 export async function sign(xdr: string, address: string) {
   const f = await extension();
-  if (
-    (await f.getNetwork()).networkPassphrase !== passphrase ||
-    (await f.getAddress()).address !== address
-  )
-    throw Error("Select the connected Testnet account in Freighter.");
+  await requireTestnet(f);
+  if ((await f.getAddress()).address !== address)
+    throw Error("Select the connected Testnet account in Varial.");
   const result = await f.signTransaction(xdr, {
     networkPassphrase: passphrase,
     address,

@@ -690,7 +690,7 @@ export default function Home() {
                           <p>
                             {p.payer
                               ? "Deposit wallet " + short(p.payer)
-                              : "Sign with Freighter"}{" "}
+                              : "Sign with Varial"}{" "}
                             · {xlm(p.held ?? walletAmount(b.total))}
                             {p.state === "held" &&
                             p.held &&
@@ -708,7 +708,7 @@ export default function Home() {
                           </p>
                         ) : (
                           <p>
-                            Connect a funded Freighter Testnet account to sign.
+                            Connect a funded Varial Testnet account to sign.
                           </p>
                         )}
                       </>
@@ -845,11 +845,11 @@ export default function Home() {
         </div>
         {panel === "Connect wallet" && (
           <>
-            <p>Stellar Testnet · Freighter</p>
+            <p>Stellar Testnet · Varial (formerly Freighter)</p>
             <p>
               {address
                 ? "Selected wallet"
-                : "Connect a Testnet account. You review and sign every transfer in Freighter. Connecting alone does not move funds."}
+                : "Connect a Testnet account. You review and sign every transfer in Varial. Connecting alone does not move funds."}
             </p>
             {address && <p className="key">{address}</p>}
             {p?.payer && p.payer !== address && (
@@ -865,7 +865,7 @@ export default function Home() {
                   ? "Connecting…"
                   : address
                     ? "Reconnect"
-                    : "Connect Freighter"}
+                    : "Connect Varial"}
               </button>
               {address ? (
                 <button
@@ -879,11 +879,11 @@ export default function Home() {
                 </button>
               ) : (
                 <a
-                  href="https://www.freighter.app/"
+                  href="https://varialwallet.com/"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Get Freighter <Outbound size={16} />
+                  Get Varial <Outbound size={16} />
                 </a>
               )}
             </div>
@@ -912,7 +912,7 @@ export default function Home() {
             )}
             <p>Fee limit · {xlm(Number(draft.fee))}</p>
             <small>
-              Review the transaction in Freighter. This quote expires in 85
+              Review the transaction in Varial. This quote expires in 85
               seconds.
             </small>
             <div className="actions">

@@ -23,7 +23,7 @@ test("keyboard, group approval, budget change, invite and account persistence", 
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Connect wallet").click();
-  await expect(button("Connect Freighter")).toBeVisible();
+  await expect(button("Connect Varial")).toBeVisible();
   await page.keyboard.press("Escape");
   await button("Pricing").click();
   await expect(page.getByRole("dialog")).toBeVisible();

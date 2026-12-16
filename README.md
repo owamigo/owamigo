@@ -40,7 +40,7 @@ These are indicative market prices for XLM. No fiat conversion takes place. Test
 Copy `.env.example` to `.env.local` for the public Testnet contract and demo merchant settings. Restart the server. For wallet mode leave `TESTNET_SECRET` empty.
 
 1. Choose **Sign in** and **Create account** to save plans across devices, or stay a guest.
-2. In [Freighter](https://www.freighter.app/), select a funded Stellar Testnet account. Choose **Connect wallet** in the header or mobile menu. This selects a public address for the tab. A wallet connection alone does not authenticate an account.
+2. In [Varial](https://varialwallet.com/), select a funded Stellar Testnet account. Choose **Connect wallet** in the header or mobile menu. This selects a public address for the tab. A wallet connection alone does not authenticate an account.
 3. Get all responses or fill open seats with demo guests. Select **Review deposit**. Check the wallet, amount, contract, merchant and fee limit before signing. The app never asks for wallet secrets.
 4. Use the original account for **Pay demo merchant** or **Refund**. Each action requires a separate signature. A lower final quote returns the change. The review expires after 85 seconds. Refresh and retry if the group changes.
 

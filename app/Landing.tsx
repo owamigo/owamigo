@@ -219,7 +219,7 @@ export default function Landing() {
             <Wallet size={48} />
             <h3>Try a deposit</h3>
             <p>
-              Sign with Freighter on Stellar Testnet or try the sponsored demo.
+              Sign with Varial on Stellar Testnet or try the sponsored demo.
               No real money or bookings.
             </p>
           </div>
