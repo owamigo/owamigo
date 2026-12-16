@@ -10,6 +10,12 @@ import {
   Account,
 } from "@stellar/stellar-sdk";
 import { verifyEnvelope } from "../lib/stellar";
+const q = {
+  USD: 0.25,
+  NGN: 400,
+  at: Date.now(),
+  provider: "CoinGecko",
+} as const;
 test("explicit and selected budgets agree across currencies", () => {
   for (const input of [
     "70 XLM",
@@ -20,17 +26,18 @@ test("explicit and selected budgets agree across currencies", () => {
     "70",
   ])
     assert.equal(
-      parseLocal(normalize("Dinner for 5 in Lisbon, " + input + " each", "XLM"))
-        .cap,
+      parseLocal(
+        normalize("Dinner for 5 in Lisbon, " + input + " each", "XLM", q),
+      ).cap,
       28000,
     );
   assert.equal(
-    parseLocal(normalize("Dinner for 5 under 87.50 total", "USD")).cap,
+    parseLocal(normalize("Dinner for 5 under 87.50 total", "USD", q)).cap,
     28000,
   );
   assert.equal(price(126000, "XLM"), "315 XLM");
   assert.equal(walletAmount(126000), 3150000000);
-  assert.equal(toUnits("0.009", "USD"), 14);
+  assert.equal(toUnits("0.009", "USD", q), 14);
 });
 test("accept only the exact Testnet transaction signed by the proposed wallet", () => {
   const wallet = Keypair.random();

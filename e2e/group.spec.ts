@@ -9,7 +9,14 @@ test("keyboard, group approval, budget change, invite and account persistence", 
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
   });
-  await page.goto("/");
+  await page.route("**/api/rates", (route) =>
+    route.fulfill({
+      json: {
+        rates: { provider: "CoinGecko", USD: 0.25, NGN: 400, at: Date.now() },
+      },
+    }),
+  );
+  await page.goto("/plan");
   await expect(page.getByText(/free plans left today/)).toBeVisible({
     timeout: 15000,
   });
@@ -43,9 +50,9 @@ test("keyboard, group approval, budget change, invite and account persistence", 
   await page.getByLabel("Estimate currency").selectOption("USD");
   await expect(page.locator(".receipt h3")).toHaveText("$78.75");
   await page.getByLabel("Estimate currency").selectOption("NGN");
-  await expect(page.locator(".receipt h3")).toHaveText("₦126,000");
+  await expect(page.locator(".receipt h3")).toHaveText("₦126,000.00");
   await page.getByText("Drop out").first().click();
-  await expect(page.locator(".receipt h3")).toHaveText("₦82,000");
+  await expect(page.locator(".receipt h3")).toHaveText("₦82,000.00");
   await button("Sign in").click();
   await page.getByText("Create account").click();
   const name = "qa" + Date.now();
@@ -64,7 +71,14 @@ test("touch sizes, narrow screens, keyboard and desktop", async ({
   baseURL,
 }) => {
   const page = await browser.newPage({ baseURL, hasTouch: true });
-  await page.goto("/");
+  await page.route("**/api/rates", (route) =>
+    route.fulfill({
+      json: {
+        rates: { provider: "CoinGecko", USD: 0.25, NGN: 400, at: Date.now() },
+      },
+    }),
+  );
+  await page.goto("/plan");
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByText(/free plans left today/)).toBeVisible();
   await page.getByRole("button", { name: "More examples" }).tap();

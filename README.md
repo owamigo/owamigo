@@ -6,13 +6,13 @@ Describe a plan by text or voice. Owamigo turns it into an itinerary, checks thr
 
 ## Try the dinner
 
-1. Choose **Dinner** and **Make a plan**. Check the date, location and budget before inviting friends.
+1. Open the planner at `/plan`. Choose **Dinner** and **Make a plan**. Check the date, location and budget before inviting friends.
 2. Open **Invite** in a second browser profile and set a guest's maximum to 65 XLM. Choose **Fill with demo guests** in the organizer's window.
 3. Five diners qualify for 10% off. The estimate is 315 XLM, or 63 XLM each. With Testnet configured, reserve the test funds now.
 4. Drop one simulated guest. The original table loses its discount and exceeds the budget. Owamigo switches to a 205 XLM option at 51.25 XLM each.
 5. Settle the revised amount and return the change, or refund the entire deposit. Follow the links in the plan to inspect the transactions.
 
-Offers are fixtures. Nearby links are landmarks from Wikipedia in supported Lagos areas. There is no merchant reservation, live price feed or real-money payment.
+Offers are fixtures. Nearby links are landmarks from Wikipedia in supported Lagos areas. Merchant offers are illustrative. No actual reservation or real-money payment occurs.
 
 ## Run locally
 
@@ -33,7 +33,9 @@ Copy `.env.example` to `.env.local`. Supply either `OWA_GEMINI_KEY` or both `CF_
 
 ### Currencies and wallet signing
 
-XLM is the default. Choose USD or NGN next to the microphone or on the estimate. The preference stays in this browser and guests can choose independently. A sample price table uses **1 XLM = 0.25 USD = 400 NGN** to illustrate a single quote in three units. These are fictional rates. There is no FX or fiat settlement. Budgets in the catalogue use whole NGN units for compatibility, equivalent to 25,000 stroops each. Fractional limits round down to the nearest catalogue unit. The final wallet review always uses Testnet XLM.
+XLM is the default. Choose USD or NGN next to the microphone or on the estimate. The preference stays in this browser and guests can choose independently. The planner and the interactive dinner at `/` read `/api/rates` every minute. The server checks [CoinGecko](https://docs.coingecko.com/reference/simple-price) for XLM in both currencies, falling back to Coinbase exchange rates for XLM. The displayed time comes from the market update on CoinGecko or the HTTP response date on Coinbase. If both fail, quotes expire after five minutes and XLM remains available.
+
+These are indicative market prices for XLM. No fiat conversion takes place. Testnet funds have no cash value. Prices and accepted limits stay fixed in XLM as rates change. Each internal unit represents 25,000 stroops. New limits round down to a whole unit. A budget edit keeps the same rate while the form is open and expires with the quote. The final wallet review always uses Testnet XLM.
 
 Copy `.env.example` to `.env.local` for the public Testnet contract and demo merchant settings. Restart the server. For wallet mode leave `TESTNET_SECRET` empty.
 

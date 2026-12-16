@@ -1,3 +1,4 @@
+import { market } from "../../lib/rates";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import {
@@ -211,6 +212,17 @@ export async function POST(req: NextRequest) {
     let p: Room | undefined;
     if (action === "create") {
       const text = z.string().trim().min(3).max(600).parse(b.text);
+      const currency = z.enum(codes).parse(b.currency ?? "XLM");
+      const rates =
+        currency !== "XLM" || /USD|NGN|dollars?|naira|[$₦]/i.test(text)
+          ? await market()
+          : undefined;
+      let normalized;
+      try {
+        normalized = normalize(text, currency, rates);
+      } catch (e) {
+        return fail(e instanceof Error ? e.message : "Check the budget.");
+      }
       if (!spend(key, max))
         return fail("Daily plan limit reached. Existing plans stay available.");
       const allow =
@@ -219,10 +231,7 @@ export async function POST(req: NextRequest) {
           day + "-model",
           Math.min(200, Number(process.env.AI_DAILY_LIMIT || 3)),
         );
-      const { data, source } = await plan(
-        normalize(text, z.enum(codes).parse(b.currency ?? "XLM")),
-        allow,
-      );
+      const { data, source } = await plan(normalized, allow);
       const id = token();
       p = {
         ...data,

@@ -1,11 +1,16 @@
-// Fixed sample catalogue. Keeping integer units preserves existing plans.
-export const units = { XLM: 400, USD: 1600, NGN: 1 } as const;
-export type Currency = keyof typeof units;
-export const codes = Object.keys(units) as Currency[];
-export function price(value: number, currency: Currency) {
-  const n = (value / units[currency]).toLocaleString("en-US", {
-    minimumFractionDigits: currency === "USD" ? 2 : 0,
-    maximumFractionDigits: currency === "USD" ? 2 : currency === "XLM" ? 4 : 0,
+import { type Rates } from "./rates";
+// XLM stays fixed. Each catalogue unit is 25,000 stroops.
+export const codes = ["XLM", "USD", "NGN"] as const;
+export type Currency = (typeof codes)[number];
+export function rate(c: Currency, q?: Rates | null) {
+  if (c === "XLM") return 1;
+  if (!q) throw Error("Live rates unavailable. Please use XLM.");
+  return q[c];
+}
+export function price(value: number, currency: Currency, q?: Rates | null) {
+  const n = ((value * rate(currency, q)) / 400).toLocaleString("en-US", {
+    minimumFractionDigits: currency === "XLM" ? 0 : 2,
+    maximumFractionDigits: currency === "XLM" ? 4 : 2,
   });
   return currency === "XLM"
     ? n + " XLM"
@@ -13,20 +18,22 @@ export function price(value: number, currency: Currency) {
       ? "$" + n
       : "₦" + n;
 }
-export function toUnits(value: string, currency: Currency) {
-  if (!/^\d{1,9}(?:\.\d{1,7})?$/.test(value)) return 0;
-  const [whole, frac = ""] = value.split(".");
-  return Number(
-    (BigInt(whole + frac.padEnd(7, "0")) * BigInt(units[currency])) / 10000000n,
-  );
+export function toUnits(value: string, currency: Currency, q?: Rates | null) {
+  if (!/^\d{1,9}(?:\.\d{1,8})?$/.test(value)) return 0;
+  const raw = (Number(value) * 400) / rate(currency, q);
+  return Math.floor(raw + Number.EPSILON * raw);
 }
 export const walletAmount = (value: number) => value * 25000;
-export function displayText(text: string, currency: Currency) {
+export function displayText(
+  text: string,
+  currency: Currency,
+  q?: Rates | null,
+) {
   return text.replace(/₦([\d,]*\d)/g, (_, v) =>
-    price(Number(v.replaceAll(",", "")), currency),
+    price(Number(v.replaceAll(",", "")), currency, q),
   );
 }
-export function normalize(text: string, currency: Currency) {
+export function normalize(text: string, currency: Currency, q?: Rates | null) {
   const pattern =
     /(USD|NGN|XLM|\$|₦)\s*(\d[\d,]*(?:\.\d+)?)\s*(k\b)?|(\d[\d,]*(?:\.\d+)?)\s*(k\b)?\s*(USD|NGN|XLM|dollars?|naira|lumens?)\b/gi;
   const convert = (n: string, k: string, c: string) => {
@@ -35,7 +42,11 @@ export function normalize(text: string, currency: Currency) {
       : /^(xlm|lumen)/i.test(c)
         ? "XLM"
         : "NGN";
-    const v = toUnits(n.replaceAll(",", ""), code) * (k ? 1000 : 1);
+    const v = toUnits(
+      String(Number(n.replaceAll(",", "")) * (k ? 1000 : 1)),
+      code,
+      q,
+    );
     if (v < 1 || v > 200000000) throw Error("Invalid budget");
     return "₦" + v;
   };
