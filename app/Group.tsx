@@ -19,7 +19,7 @@ function Face({
   return (
     <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${r / 100})`}>
       <g className="face" style={{ animationDelay: index * 70 + "ms" }}>
-        <circle r="93" fill="#14142b" />
+        <circle r="93" fill="var(--ink)" />
         {Array.from({ length: 54 }, (_, i) => (
           <ellipse
             key={i}
@@ -57,17 +57,17 @@ export default memo(function Group({ listening }: { listening: boolean }) {
     >
       <path
         d="M59 69q-22-21-34-18m38 6-9-25m378 13 16-19m-7 34 26-8"
-        stroke="#b7afff"
+        stroke="var(--sky)"
         strokeWidth="4"
         strokeLinecap="round"
         fill="none"
       />
-      <Face x={131} y={128} angle={-19} color="#75dbcf" r={76} index={1} />
-      <Face x={367} y={128} angle={19} color="#ffaf80" r={76} index={2} />
-      <Face x={249} y={109} angle={-5} color="#b7afff" r={98} index={0} />
+      <Face x={131} y={128} angle={-19} color="var(--sea)" r={76} index={1} />
+      <Face x={367} y={128} angle={19} color="var(--citrus)" r={76} index={2} />
+      <Face x={249} y={109} angle={-5} color="var(--sky)" r={98} index={0} />
       <path
         d="M112 7q0 22 20 22-20 0-20 22 0-22-20-22 20 0 20-22M452 145q0 19 17 19-17 0-17 19 0-19-17-19 17 0 17-19"
-        fill="#ffaf80"
+        fill="var(--citrus)"
       />
     </svg>
   );

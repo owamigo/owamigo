@@ -6,6 +6,7 @@ import {
   Square,
   Utensils,
   Sun,
+  Moon,
   CakeSlice,
   Popcorn,
   ChevronDown,
@@ -50,7 +51,7 @@ function Logo() {
   return (
     <svg width="43" height="42" viewBox="0 0 48 48" aria-hidden>
       <g
-        stroke="#b7afff"
+        stroke="var(--sky)"
         strokeWidth="5"
         fill="none"
         transform="rotate(-20 24 24)"
@@ -217,6 +218,24 @@ export default function Home() {
           owamigo
         </a>
         <nav>{menu}</nav>
+        <button
+          className="theme"
+          aria-label="Toggle light and dark theme"
+          title="Toggle light and dark theme"
+          onClick={() => {
+            const root = document.documentElement;
+            const next = root.dataset.theme === "dark" ? "light" : "dark";
+            root.dataset.theme = next;
+            try {
+              localStorage.setItem("owamigo-theme", next);
+            } catch {
+              /* Keep the current page usable when storage is blocked. */
+            }
+          }}
+        >
+          <Moon size={19} className="night" aria-hidden />
+          <Sun size={20} className="day" aria-hidden />
+        </button>
         <button
           className="mobile"
           aria-label="Open menu"

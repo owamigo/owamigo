@@ -81,10 +81,25 @@ test("touch sizes, narrow screens, keyboard and desktop", async ({
         fullPage: true,
       });
   }
+  const theme = page.getByRole("button", {
+    name: "Toggle light and dark theme",
+  });
+  await expect(page.locator("body")).toHaveCSS("color-scheme", "light");
+  await theme.tap();
+  await page.reload();
+  await expect(page.locator("body")).toHaveCSS("color-scheme", "dark");
+  await page.screenshot({ path: "test-results/night.png", fullPage: true });
   await page.setViewportSize({ width: 320, height: 750 });
   await page.getByText("Dinner", { exact: true }).tap();
   await page.getByText("Make a plan").tap();
   await expect(page.locator(".receipt")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("body")).toHaveCSS("color-scheme", "dark");
+  await page.screenshot({
+    path: "test-results/night-plan.png",
+    fullPage: true,
+  });
+  await theme.tap();
+  await expect(page.locator("body")).toHaveCSS("color-scheme", "light");
   for (const width of [320, 360, 390, 430, 600, 820, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     expect(

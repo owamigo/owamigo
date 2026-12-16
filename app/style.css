@@ -2,16 +2,73 @@
   box-sizing: border-box;
 }
 :root {
-  --ink: #14142b;
-  --paper: #f6f5ff;
-  --accent: #b7afff;
-  --peach: #ffaf80;
-  --mint: #75dbcf;
-  --panel: #20203b;
-  --line: #41415f;
-  --muted: #bdbdd5;
+  --ink: #f4f9ff;
+  --paper: #101e38;
+  --accent: #164fe0;
+  --peach: #ae400d;
+  --mint: #007468;
+  --panel: #fff;
+  --line: #c8d7e9;
+  --field: #b4c9e4;
+  --muted: #4c617a;
+  --hover: #dfedff;
+  --pressed: #0939b5;
+  --disabled: #cce1ff;
+  --disabled-text: #194794;
+  --receipt: #d7f5ee;
+  --receipt-text: #063e39;
+  --sea: #00ae94;
+  --citrus: #ff782b;
+  --sky: #2165ff;
   --title: "Space Grotesk Variable", sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --ink: #0e141b;
+  --paper: #f5faff;
+  --accent: #8fc7ff;
+  --peach: #ffac73;
+  --mint: #60e1c3;
+  --panel: #18212b;
+  --line: #364555;
+  --field: #55687e;
+  --muted: #b2c4d8;
+  --hover: #253444;
+  --pressed: #b4dbff;
+  --disabled: #354e68;
+  --disabled-text: #d4e8ff;
+  --receipt: #143a37;
+  --receipt-text: #b7f9e9;
+  --sea: #68dfc9;
+  --citrus: #ffae74;
+  --sky: #83baff;
   color-scheme: dark;
+}
+.theme {
+  width: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.theme .day,
+[data-theme="dark"] .theme .night {
+  display: none;
+}
+[data-theme="dark"] .theme .day {
+  display: block;
+}
+.brand {
+  margin-right: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  article,
+  dialog {
+    transition:
+      background-color 180ms ease,
+      color 180ms ease;
+  }
 }
 body {
   margin: 0;
@@ -98,7 +155,7 @@ nav {
   gap: 6px;
 }
 nav button {
-  color: #dbdbee;
+  color: var(--paper);
 }
 .outline,
 .examples button {
@@ -166,7 +223,7 @@ h1 {
   font-size: clamp(15px, 1.3vw, 18px);
 }
 .composer {
-  border: 1px solid #555475;
+  border: 1px solid var(--field);
   border-radius: 24px;
   background: var(--panel);
   padding: 20px 18px 16px;
@@ -174,7 +231,7 @@ h1 {
   margin: auto;
   width: 94%;
   transition: border-color 0.2s;
-  box-shadow: 0 12px 25px #0a0b191c;
+  box-shadow: 0 12px 25px #184e9410;
 }
 .composer:focus-within {
   border-color: var(--accent);
@@ -192,7 +249,7 @@ textarea {
   line-height: 1.5;
 }
 textarea::placeholder {
-  color: #acabc6;
+  color: var(--muted);
 }
 .primary {
   background: var(--accent);
@@ -201,12 +258,12 @@ textarea::placeholder {
   min-height: 46px;
 }
 .primary:disabled {
-  background: #9992d7;
-  color: var(--ink);
+  background: var(--disabled);
+  color: var(--disabled-text);
 }
 .voice {
   padding: 0 8px;
-  color: #e0def9;
+  color: var(--paper);
 }
 .examples {
   justify-content: center;
@@ -252,11 +309,11 @@ footer svg {
 }
 @media (hover: hover) {
   button:hover:not(:disabled) {
-    background: #333353;
-    color: white;
+    background: var(--hover);
+    color: var(--paper);
   }
   .primary:hover:not(:disabled) {
-    background: #d2ccff;
+    background: var(--pressed);
     color: var(--ink);
   }
   a:hover {
@@ -302,7 +359,7 @@ dialog {
 }
 article p,
 dialog p {
-  color: #d3d2ea;
+  color: var(--muted);
 }
 h2 {
   font-size: 24px;
@@ -368,11 +425,11 @@ h2 {
   vertical-align: middle;
 }
 .receipt {
-  background: var(--accent);
-  color: var(--ink);
+  background: var(--receipt);
+  color: var(--receipt-text);
 }
 .receipt p {
-  color: var(--ink);
+  color: inherit;
 }
 .receipt h3 {
   font-size: clamp(32px, 4vw, 52px);
@@ -407,7 +464,7 @@ dialog[open],
   }
 }
 dialog::backdrop {
-  background: #08081bc9;
+  background: #09162c99;
 }
 dialog .row {
   margin-bottom: 16px;
@@ -419,7 +476,7 @@ dialog .row {
 input:not([type="checkbox"]),
 select {
   width: 100%;
-  border: 1px solid #656384;
+  border: 1px solid var(--field);
   border-radius: 12px;
   padding: 12px;
   min-height: 46px;
@@ -450,7 +507,7 @@ input[type="checkbox"] {
     transform: rotate(360deg);
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 850px) {
   header {
     padding: 12px 0;
   }
