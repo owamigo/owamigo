@@ -362,7 +362,6 @@
 }
 @keyframes rise {
   from {
-    opacity: 0.1;
     translate: 0 44px;
   }
 }
